@@ -1,3 +1,6 @@
+
+enum WeatherCondition { sunny, rainy, cloudy }
+
 class Hike {
   final int? id;
   final String name;
@@ -8,8 +11,8 @@ class Hike {
   final String difficulty; 
   final String? description;
   final String? imagePath; 
-  final String? weatherCondition; 
-  final String? recommendedGear; 
+  final WeatherCondition? weatherCondition;
+
 
   Hike({
     this.id,
@@ -22,7 +25,6 @@ class Hike {
     this.description,
     this.imagePath,
     this.weatherCondition,
-    this.recommendedGear,
   });
 
   Map<String, dynamic> toMap() {
@@ -36,8 +38,7 @@ class Hike {
       'difficulty': difficulty,
       'description': description,
       'imagePath': imagePath,
-      'weatherCondition': weatherCondition,
-      'recommendedGear': recommendedGear,
+      'weatherCondition': weatherCondition?.name,
     };
   }
 
@@ -52,8 +53,12 @@ class Hike {
       difficulty: map['difficulty'],
       description: map['description'],
       imagePath: map['imagePath'],
-      weatherCondition: map['weatherCondition'],
-      recommendedGear: map['recommendedGear'],
+      weatherCondition: map['weatherCondition'] != null
+        ? WeatherCondition.values.firstWhere(
+            (e) => e.name == map['weatherCondition'],
+            orElse: () => WeatherCondition.sunny,
+          )
+        : null,
     );
   }
 }

@@ -24,6 +24,7 @@ class _HomeScreenState extends State<HomeScreen> {
         backgroundColor: Colors.brown,
         foregroundColor: Colors.white,
       ),
+      
       body: _screens[_currentIndex],
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,

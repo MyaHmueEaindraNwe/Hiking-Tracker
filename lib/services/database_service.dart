@@ -128,8 +128,6 @@ extension HikeCopyWith on Hike {
       difficulty: difficulty ?? this.difficulty,
       description: description ?? this.description,
       imagePath: imagePath ?? this.imagePath,
-      weatherCondition: weatherCondition ?? this.weatherCondition,
-      recommendedGear: recommendedGear ?? this.recommendedGear,
     );
   }
 }

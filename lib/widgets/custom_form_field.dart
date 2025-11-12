@@ -2,26 +2,22 @@ import 'package:flutter/material.dart';
 
 class CustomFormField extends StatelessWidget {
   final String label;
-  final String? initialValue;
-  final Function(String)? onChanged;
+  final TextEditingController controller;
   final String? Function(String?)? validator;
-  final TextInputType keyboardType;
-  final bool obscureText;
-  final Widget? suffixIcon;
+  final TextInputType? keyboardType;
   final int maxLines;
-  final TextEditingController? controller;
+  final Widget? suffixIcon;
+  final Function(String)? onChanged; // 👈 added
 
   const CustomFormField({
     super.key,
     required this.label,
-    this.initialValue,
-    this.onChanged,
+    required this.controller,
     this.validator,
-    this.keyboardType = TextInputType.text,
-    this.obscureText = false,
-    this.suffixIcon,
+    this.keyboardType,
     this.maxLines = 1,
-    this.controller,
+    this.suffixIcon,
+    this.onChanged, // 👈 added
   });
 
   @override
@@ -30,17 +26,25 @@ class CustomFormField extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 8.0),
       child: TextFormField(
         controller: controller,
-        initialValue: controller == null ? initialValue : null,
+        validator: validator,
+        keyboardType: keyboardType,
+        maxLines: maxLines,
+        onChanged: onChanged, // 👈 triggers live validation
         decoration: InputDecoration(
           labelText: label,
           border: const OutlineInputBorder(),
+          focusedBorder: const OutlineInputBorder(
+            borderSide: BorderSide(color: Colors.brown, width: 2),
+          ),
+          errorBorder: const OutlineInputBorder(
+            borderSide: BorderSide(color: Colors.red, width: 1.5),
+          ),
+          focusedErrorBorder: const OutlineInputBorder(
+            borderSide: BorderSide(color: Colors.red, width: 1.5),
+          ),
           suffixIcon: suffixIcon,
+          errorStyle: const TextStyle(height: 0), // hides text space
         ),
-        keyboardType: keyboardType,
-        obscureText: obscureText,
-        maxLines: maxLines,
-        validator: validator,
-        onChanged: onChanged,
       ),
     );
   }

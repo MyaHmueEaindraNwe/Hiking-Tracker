@@ -10,10 +10,7 @@ import '../widgets/custom_form_field.dart';
 class EditHikeScreen extends StatefulWidget {
   final Hike hike;
 
-  const EditHikeScreen({
-    super.key,
-    required this.hike,
-  });
+  const EditHikeScreen({super.key, required this.hike});
 
   @override
   State<EditHikeScreen> createState() => _EditHikeScreenState();
@@ -25,14 +22,13 @@ class _EditHikeScreenState extends State<EditHikeScreen> {
   late final TextEditingController _locationController;
   late final TextEditingController _lengthController;
   late final TextEditingController _descriptionController;
-  late final TextEditingController _weatherController;
-  late final TextEditingController _gearController;
-  
+
   late DateTime _selectedDate;
   late bool _parkingAvailable;
   late String _difficulty;
   String? _imagePath;
 
+  WeatherCondition _weatherCondition = WeatherCondition.sunny;
   final List<String> _difficultyOptions = ['Easy', 'Moderate', 'Hard'];
 
   @override
@@ -42,13 +38,12 @@ class _EditHikeScreenState extends State<EditHikeScreen> {
     _locationController = TextEditingController(text: widget.hike.location);
     _lengthController = TextEditingController(text: widget.hike.length.toString());
     _descriptionController = TextEditingController(text: widget.hike.description ?? '');
-    _weatherController = TextEditingController(text: widget.hike.weatherCondition ?? '');
-    _gearController = TextEditingController(text: widget.hike.recommendedGear ?? '');
-    
     _selectedDate = widget.hike.date;
     _parkingAvailable = widget.hike.parkingAvailable;
     _difficulty = widget.hike.difficulty;
     _imagePath = widget.hike.imagePath;
+
+    _weatherCondition = widget.hike.weatherCondition ?? WeatherCondition.sunny;
   }
 
   @override
@@ -57,18 +52,11 @@ class _EditHikeScreenState extends State<EditHikeScreen> {
     _locationController.dispose();
     _lengthController.dispose();
     _descriptionController.dispose();
-    _weatherController.dispose();
-    _gearController.dispose();
     super.dispose();
   }
 
   Future<void> _selectDate(BuildContext context) async {
-    final DateTime? picked = await showDatePicker(
-      context: context,
-      initialDate: _selectedDate,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2101),
-    );
+    final DateTime? picked = await showDatePicker(context: context, initialDate: _selectedDate, firstDate: DateTime(2020), lastDate: DateTime(2101));
     if (picked != null && picked != _selectedDate) {
       setState(() {
         _selectedDate = picked;
@@ -77,14 +65,22 @@ class _EditHikeScreenState extends State<EditHikeScreen> {
   }
 
   Future<void> _getCurrentLocation() async {
+    final hasPermission = await LocationService.requestLocationPermission();
+    if (!hasPermission) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Location permission denied')));
+      return;
+    }
+
     final position = await LocationService.getCurrentLocation();
     if (position != null) {
       final address = await LocationService.getAddressFromCoordinates(position);
       if (address != null) {
-        setState(() {
-          _locationController.text = address;
-        });
+        _locationController.text = address; // 👈 show readable address, not lat/lng
+      } else {
+        _locationController.text = '${position.latitude}, ${position.longitude}';
       }
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Unable to get current location')));
     }
   }
 
@@ -118,20 +114,15 @@ class _EditHikeScreenState extends State<EditHikeScreen> {
         difficulty: _difficulty,
         description: _descriptionController.text.isEmpty ? null : _descriptionController.text,
         imagePath: _imagePath,
-        weatherCondition: _weatherController.text.isEmpty ? null : _weatherController.text,
-        recommendedGear: _gearController.text.isEmpty ? null : _gearController.text,
+        weatherCondition: _weatherCondition,
       );
 
       try {
         await DatabaseService.instance.update(updatedHike);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Hike updated successfully!')),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Hike updated successfully!')));
         Navigator.of(context).pop(true);
       } catch (e) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error updating hike: $e')),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error updating hike: $e')));
       }
     }
   }
@@ -139,11 +130,7 @@ class _EditHikeScreenState extends State<EditHikeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Edit Hike'),
-        backgroundColor: Colors.brown,
-        foregroundColor: Colors.white,
-      ),
+      appBar: AppBar(title: const Text('Edit Hike'), backgroundColor: Colors.brown, foregroundColor: Colors.white),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
         child: Form(
@@ -151,69 +138,31 @@ class _EditHikeScreenState extends State<EditHikeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              CustomFormField(
-                label: 'Name of hike',
-                controller: _nameController,
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Please enter a name for the hike';
-                  }
-                  return null;
-                },
-              ),
+              CustomFormField(label: 'Name of hike', controller: _nameController, validator: (value) => value == null || value.isEmpty ? 'Please enter a name for the hike' : null),
               CustomFormField(
                 label: 'Location',
                 controller: _locationController,
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Please enter a location';
-                  }
-                  return null;
-                },
-                suffixIcon: IconButton(
-                  icon: const Icon(Icons.location_on),
-                  onPressed: _getCurrentLocation,
-                ),
+                validator: (value) => value == null || value.isEmpty ? 'Please enter a location' : null,
+                suffixIcon: IconButton(icon: const Icon(Icons.location_on), onPressed: _getCurrentLocation),
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8.0),
                 child: InkWell(
                   onTap: () => _selectDate(context),
                   child: InputDecorator(
-                    decoration: const InputDecoration(
-                      labelText: 'Date of the hike',
-                      border: OutlineInputBorder(),
-                    ),
-                    child: Text(
-                      DateFormat.yMd().format(_selectedDate),
-                    ),
+                    decoration: const InputDecoration(labelText: 'Date of the hike', border: OutlineInputBorder()),
+                    child: Text(DateFormat.yMd().format(_selectedDate)),
                   ),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8.0),
-                child: DropdownButtonFormField<bool>(
-                  decoration: const InputDecoration(
-                    labelText: 'Parking available',
-                    border: OutlineInputBorder(),
-                  ),
-                  value: _parkingAvailable,
-                  items: const [
-                    DropdownMenuItem(
-                      value: true,
-                      child: Text('Yes'),
-                    ),
-                    DropdownMenuItem(
-                      value: false,
-                      child: Text('No'),
-                    ),
-                  ],
-                  onChanged: (value) {
-                    setState(() {
-                      _parkingAvailable = value!;
-                    });
-                  },
-                ),
+              DropdownButtonFormField<bool>(
+                decoration: const InputDecoration(labelText: 'Parking available', border: OutlineInputBorder()),
+                value: _parkingAvailable,
+                items: const [
+                  DropdownMenuItem(value: true, child: Text('Yes')),
+                  DropdownMenuItem(value: false, child: Text('No')),
+                ],
+                onChanged: (value) => setState(() => _parkingAvailable = value!),
               ),
               CustomFormField(
                 label: 'Length of the hike (km)',
@@ -229,63 +178,40 @@ class _EditHikeScreenState extends State<EditHikeScreen> {
                   return null;
                 },
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8.0),
-                child: DropdownButtonFormField<String>(
-                  decoration: const InputDecoration(
-                    labelText: 'Level of difficulty',
-                    border: OutlineInputBorder(),
-                  ),
-                  value: _difficulty,
-                  items: _difficultyOptions.map((String option) {
-                    return DropdownMenuItem<String>(
-                      value: option,
-                      child: Text(option),
-                    );
-                  }).toList(),
-                  onChanged: (value) {
-                    setState(() {
-                      _difficulty = value!;
-                    });
-                  },
-                ),
+              DropdownButtonFormField<String>(
+                decoration: const InputDecoration(labelText: 'Level of difficulty', border: OutlineInputBorder()),
+                value: _difficulty,
+                items: _difficultyOptions.map((String option) => DropdownMenuItem(value: option, child: Text(option))).toList(),
+                onChanged: (value) => setState(() => _difficulty = value!),
               ),
-              CustomFormField(
-                label: 'Description (optional)',
-                controller: _descriptionController,
-                maxLines: 3,
-              ),
-              CustomFormField(
-                label: 'Weather condition (optional)',
-                controller: _weatherController,
-              ),
-              CustomFormField(
-                label: 'Recommended gear (optional)',
-                controller: _gearController,
-                maxLines: 2,
+              CustomFormField(label: 'Description (optional)', controller: _descriptionController, maxLines: 3),
+              const SizedBox(height: 16),
+              const Text('Weather Condition', style: TextStyle(fontWeight: FontWeight.bold)),
+              Column(
+                children: WeatherCondition.values.map((condition) {
+                  return RadioListTile<WeatherCondition>(
+                    title: Text(condition.name),
+                    value: condition,
+                    groupValue: _weatherCondition,
+                    onChanged: (value) {
+                      setState(() {
+                        _weatherCondition = value!;
+                      });
+                    },
+                  );
+                }).toList(),
               ),
               const SizedBox(height: 16),
-              const Text(
-                'Add a photo (optional)',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
+              const Text('Add a photo (optional)', style: TextStyle(fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: _takePicture,
-                      icon: const Icon(Icons.camera_alt),
-                      label: const Text('Take Photo'),
-                    ),
+                    child: ElevatedButton.icon(onPressed: _takePicture, icon: const Icon(Icons.camera_alt), label: const Text('Take Photo')),
                   ),
                   const SizedBox(width: 16),
                   Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: _pickImageFromGallery,
-                      icon: const Icon(Icons.photo_library),
-                      label: const Text('Gallery'),
-                    ),
+                    child: ElevatedButton.icon(onPressed: _pickImageFromGallery, icon: const Icon(Icons.photo_library), label: const Text('Gallery')),
                   ),
                 ],
               ),
@@ -297,19 +223,11 @@ class _EditHikeScreenState extends State<EditHikeScreen> {
                     border: Border.all(color: Colors.grey),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Image.file(
-                    File(_imagePath!),
-                    fit: BoxFit.cover,
-                  ),
+                  child: Image.file(File(_imagePath!), fit: BoxFit.cover),
                 ),
-              const SizedBox(height: 16),
               ElevatedButton(
                 onPressed: _updateHike,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.brown,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                ),
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.brown, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 16)),
                 child: const Text('Update Hike'),
               ),
             ],
